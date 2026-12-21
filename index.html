@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>კმაყოფილების კითხვარი — კლინიკა ჰიგია</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* კლინიკის პროგრამა: satisfaction_surveys.py; მონაცემები — Supabase (hygeia-surveys), მხოლოდ RPC ფუნქციებით */
+  :root { --brand: #0f766e; --brand-soft: #e6f4f2; --text: #14212b; --muted: #55636e; --line: #d6dde2;
+          --bg: #f5f7f8; --card: #fff; --err: #b42318; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 "Noto Sans Georgian", system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px 16px 48px; }
+  header { padding: 8px 0 16px; }
+  .clinic { font-size: .85rem; font-weight: 700; color: var(--brand); letter-spacing: .02em; }
+  h1 { font-size: 1.35rem; margin: 4px 0 8px; line-height: 1.3; }
+  .intro { color: var(--muted); margin: 0; font-size: .95rem; }
+  .progress { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0; }
+  .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--brand); transition: width .2s; }
+  .bar-label { font-size: .78rem; color: var(--muted); margin-top: 4px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 16px 0; }
+  section h2 { font-size: 1.05rem; margin: 0 0 8px; color: var(--brand); }
+  .q { padding: 14px 0; border-top: 1px solid #eef1f3; }
+  .q:first-of-type { border-top: 0; }
+  .q > p { margin: 0 0 10px; font-weight: 600; }
+  .q.missing > p { color: var(--err); }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .opts label { position: relative; }
+  .opts input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+  .opts span { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px;
+               padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer;
+               font-size: .92rem; text-align: center; }
+  .opts input:checked + span { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+  .opts input:focus-visible + span { outline: 3px solid #5eead4; outline-offset: 2px; }
+  .scale5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .scale5 span { flex-direction: column; min-height: 56px; padding: 6px 2px; font-size: .72rem; line-height: 1.2; }
+  .scale5 span b { font-size: 1.1rem; }
+  .na { margin-top: 8px; }
+  .na span { min-height: 36px; font-size: .82rem; color: var(--muted); }
+  .nps { display: grid; grid-template-columns: repeat(11, 1fr); gap: 4px; }
+  .nps span { min-width: 0; padding: 8px 0; font-weight: 600; }
+  .ends { display: flex; justify-content: space-between; font-size: .74rem; color: var(--muted); margin-top: 4px; }
+  @media (max-width: 420px) { .nps { grid-template-columns: repeat(6, 1fr); } }
+  textarea { width: 100%; min-height: 90px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+             font: inherit; resize: vertical; }
+  textarea:focus { outline: 3px solid #5eead4; border-color: var(--brand); }
+  button.submit { width: 100%; min-height: 52px; border: 0; border-radius: 12px; background: var(--brand); color: #fff;
+                  font: inherit; font-weight: 700; font-size: 1.05rem; cursor: pointer; }
+  button.submit:disabled { opacity: .6; cursor: wait; }
+  .err { color: var(--err); font-weight: 600; margin: 12px 0; }
+  .state { text-align: center; padding: 48px 16px; }
+  .state h1 { font-size: 1.3rem; }
+  .state p { color: var(--muted); }
+  .opt { font-weight: 400; color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main id="app"><div class="state"><p>იტვირთება…</p></div></main>
+<script>
+(function () {
+  "use strict";
+  var SUPABASE_URL = "https://hltdbusospnarrihghrk.supabase.co";
+  var KEY = "sb_publishable_D8nBfsfnioFAt1L83g6mQA_jQLxzwbA";   // საჯარო გასაღები: მხოლოდ survey_get / survey_submit
+  var app = document.getElementById("app");
+  var token = (new URLSearchParams(location.search).get("t") || "").trim();
+  // ბმული მისამართის ზოლიდან ქრება (ეკრანის ანაბეჭდზე / ისტორიაში არ დარჩეს)
+  if (token && history.replaceState) history.replaceState(null, "", location.pathname);
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+  function rpc(name, body) {
+    return fetch(SUPABASE_URL + "/rest/v1/rpc/" + name, {
+      method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+  }
+
+  function state(title, text) {
+    app.innerHTML = '<div class="state"><h1>' + esc(title) + "</h1><p>" + esc(text) + "</p></div>";
+    window.scrollTo(0, 0);
+  }
+  var MSG = {
+    not_found: ["ბმული არასწორია", "გთხოვთ, გახსნათ ბმული SMS-იდან ზუსტად ისე, როგორც მოგივიდათ."],
+    used: ["კითხვარი უკვე შევსებულია", "ეს ბმული ერთჯერადია. გმადლობთ მონაწილეობისთვის!"],
+    expired: ["ბმულს ვადა გაუვიდა", "გმადლობთ ინტერესისთვის. კითხვარის შევსების ვადა დასრულებულია."],
+    invalid: ["პასუხი ვერ მივიღეთ", "გთხოვთ, სცადოთ თავიდან."]
+  };
+
+  function optionHtml(q, value, label, extra) {
+    return '<label><input type="radio" name="' + esc(q.id) + '" value="' + esc(value) + '"><span>' + (extra || "") + esc(label) + "</span></label>";
+  }
+
+  function questionHtml(q, scale) {
+    var h = '<div class="q" data-q="' + esc(q.id) + '"' + (q.optional ? ' data-optional="1"' : "") + "><p>" + esc(q.text) +
+      (q.optional ? ' <span class="opt">(არასავალდებულო)</span>' : "") + "</p>";
+    if (q.type === "scale5") {
+      h += '<div class="opts scale5">';
+      for (var i = 0; i < 5; i++) h += optionHtml(q, String(i + 1), scale[i], "<b>" + (i + 1) + "</b>");
+      h += "</div>";
+      if (q.na) h += '<div class="opts na">' + optionHtml(q, "na", "არ მეხება / არ მახსოვს") + "</div>";
+    } else if (q.type === "nps") {
+      h += '<div class="opts nps">';
+      for (var n = 0; n <= 10; n++) h += optionHtml(q, String(n), String(n));
+      h += '</div><div class="ends"><span>0 — ' + esc(q.low || "") + "</span><span>10 — " + esc(q.high || "") + "</span></div>";
+    } else if (q.type === "yn3" || q.type === "yn" || q.type === "choice") {
+      var opts = q.type === "yn3" ? ["დიახ", "ნაწილობრივ", "არა"] : (q.type === "yn" ? ["დიახ", "არა"] : (q.options || []));
+      h += '<div class="opts">' + opts.map(function (o) { return optionHtml(q, o, o); }).join("") + "</div>";
+    } else if (q.type === "text") {
+      h += '<textarea name="' + esc(q.id) + '" maxlength="1500" rows="3"></textarea>';
+    }
+    return h + "</div>";
+  }
+
+  function render(data) {
+    var d = data.definition || {}, all = [];
+    var h = "<header><div class='clinic'>" + esc(d.clinic || "") + "</div><h1>" + esc(data.title || "კითხვარი") +
+      "</h1><p class='intro'>" + esc(d.intro || "") + "</p></header>" +
+      '<div class="progress"><div class="bar"><i id="bar"></i></div><div class="bar-label" id="bar-label"></div></div><form id="f" novalidate>';
+    (d.sections || []).forEach(function (s) {
+      h += "<section><h2>" + esc(s.title) + "</h2>";
+      (s.questions || []).forEach(function (q) { all.push(q); h += questionHtml(q, d.scale || []); });
+      h += "</section>";
+    });
+    h += '<p class="err" id="err" hidden></p><button class="submit" type="submit">გაგზავნა</button></form>';
+    app.innerHTML = h;
+    var form = document.getElementById("f"), required = all.filter(function (q) { return !q.optional && q.type !== "text"; });
+
+    function answered(q) { return !!form.querySelector('input[name="' + q.id + '"]:checked'); }
+    function progress() {
+      var done = required.filter(answered).length;
+      document.getElementById("bar").style.width = (required.length ? done / required.length * 100 : 0) + "%";
+      document.getElementById("bar-label").textContent = "შევსებულია " + done + " / " + required.length;
+    }
+    form.addEventListener("change", function (e) {
+      var box = e.target.closest(".q"); if (box) box.classList.remove("missing");
+      progress();
+    });
+    progress();
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var miss = required.filter(function (q) { return !answered(q); }), err = document.getElementById("err");
+      form.querySelectorAll(".q.missing").forEach(function (x) { x.classList.remove("missing"); });
+      if (miss.length) {
+        miss.forEach(function (q) { form.querySelector('[data-q="' + q.id + '"]').classList.add("missing"); });
+        err.textContent = "გთხოვთ, უპასუხოთ ყველა კითხვას (წითლად მონიშნული: " + miss.length + ").";
+        err.hidden = false;
+        form.querySelector('[data-q="' + miss[0].id + '"]').scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+      err.hidden = true;
+      var answers = {};
+      all.forEach(function (q) {
+        if (q.type === "text") { var t = form.elements[q.id].value.trim(); if (t) answers[q.id] = t.slice(0, 1500); }
+        else { var c = form.querySelector('input[name="' + q.id + '"]:checked'); if (c) answers[q.id] = c.value; }
+      });
+      var btn = form.querySelector("button.submit"); btn.disabled = true; btn.textContent = "იგზავნება…";
+      rpc("survey_submit", { p_token: token, p_answers: answers }).then(function (r) {
+        if (r && r.status === "ok") state("გმადლობთ!", d.thanks || "თქვენი პასუხი მიღებულია.");
+        else { var m = MSG[(r && r.status) || "invalid"] || MSG.invalid; state(m[0], m[1]); }
+      }).catch(function () {
+        btn.disabled = false; btn.textContent = "გაგზავნა";
+        err.textContent = "კავშირი ვერ დამყარდა. შეამოწმეთ ინტერნეტი და კიდევ სცადეთ — პასუხები არ დაიკარგება.";
+        err.hidden = false;
+      });
+    });
+  }
+
+  if (!token) { state(MSG.not_found[0], MSG.not_found[1]); return; }
+  rpc("survey_get", { p_token: token }).then(function (r) {
+    if (r && r.status === "ok") render(r);
+    else { var m = MSG[(r && r.status) || "not_found"] || MSG.not_found; state(m[0], m[1]); }
+  }).catch(function () { state("კავშირი ვერ დამყარდა", "შეამოწმეთ ინტერნეტი და გახსენით ბმული ხელახლა."); });
+})();
+</script>
+</body>
+</html>
