@@ -42,12 +42,12 @@
   .scale5 span { flex-direction: column; min-height: 56px; padding: 6px 2px; font-size: .72rem; line-height: 1.2; }
   .scale5 span b { font-size: 1.1rem; }
   .scale5 label, .scale5 span { min-width: 0; }
-  /* გრძელი წარწერები (მაგ. „საერთოდ არ ვეთანხმები“) ვიწრო ეკრანზე — სიად, ერთმანეთის ქვეშ */
+  /* ტელეფონზე 1–5 სკალა (ყველა კითხვარში) — სიად, ერთმანეთის ქვეშ, მთელ სიგანეზე */
   @media (max-width: 560px) {
-    .scale5.long { grid-template-columns: 1fr; }
-    .scale5.long span { display: flex; flex-direction: row; justify-content: flex-start; gap: 10px; min-height: 44px;
-                        padding: 8px 12px; font-size: .92rem; text-align: left; }
-    .scale5.long span b { min-width: 1.2em; }
+    .scale5 { grid-template-columns: 1fr; }
+    .scale5 span { display: flex; flex-direction: row; justify-content: flex-start; gap: 10px; min-height: 44px;
+                   padding: 8px 12px; font-size: .92rem; text-align: left; }
+    .scale5 span b { min-width: 1.2em; }
   }
   .na { margin-top: 8px; }
   .na span { min-height: 36px; font-size: .82rem; color: var(--muted); }
