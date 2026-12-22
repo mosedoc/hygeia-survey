@@ -41,6 +41,14 @@
   .scale5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
   .scale5 span { flex-direction: column; min-height: 56px; padding: 6px 2px; font-size: .72rem; line-height: 1.2; }
   .scale5 span b { font-size: 1.1rem; }
+  .scale5 label, .scale5 span { min-width: 0; }
+  /* გრძელი წარწერები (მაგ. „საერთოდ არ ვეთანხმები“) ვიწრო ეკრანზე — სიად, ერთმანეთის ქვეშ */
+  @media (max-width: 560px) {
+    .scale5.long { grid-template-columns: 1fr; }
+    .scale5.long span { display: flex; flex-direction: row; justify-content: flex-start; gap: 10px; min-height: 44px;
+                        padding: 8px 12px; font-size: .92rem; text-align: left; }
+    .scale5.long span b { min-width: 1.2em; }
+  }
   .na { margin-top: 8px; }
   .na span { min-height: 36px; font-size: .82rem; color: var(--muted); }
   .nps { display: grid; grid-template-columns: repeat(11, 1fr); gap: 4px; }
@@ -101,7 +109,8 @@
     var h = '<div class="q" data-q="' + esc(q.id) + '"' + (q.optional ? ' data-optional="1"' : "") + "><p>" + esc(q.text) +
       (q.optional ? ' <span class="opt">(არასავალდებულო)</span>' : "") + "</p>";
     if (q.type === "scale5") {
-      h += '<div class="opts scale5">';
+      var long = scale.some(function (x) { return String(x || "").length > 12; });
+      h += '<div class="opts scale5' + (long ? " long" : "") + '">';
       for (var i = 0; i < 5; i++) h += optionHtml(q, String(i + 1), scale[i], "<b>" + (i + 1) + "</b>");
       h += "</div>";
       if (q.na) h += '<div class="opts na">' + optionHtml(q, "na", "არ მეხება / არ მახსოვს") + "</div>";
